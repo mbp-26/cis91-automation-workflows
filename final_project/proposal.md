@@ -15,26 +15,28 @@ It helps anyone who juggles small projects and errands, and it starts with me. I
 ## 3. Architecture
 
 ```mermaid
-flowchart TD
-    A[Webhook: memo text<br/>header auth] --> B[Validate and clean memo]
-    B --> C[AI Router<br/>destination, confidence, question]
-    C --> D{Confident?}
-    D -- No --> Q[Sub-workflow: Ask Me<br/>Discord question, wait for reply]
-    Q --> C
-    D -- Yes --> S{Switch on destination}
-    S --> L[Sub-workflow: Lists and Notes]
-    S --> T[Sub-workflow: Alarms and Events<br/>AI reads the time]
-    S --> G[Sub-workflow: Project Update]
-    S --> I[Sub-workflow: Idea Brief<br/>AI writes brief and open questions]
-    L --> DT1[(Data Tables:<br/>Shopping List, Notes)]
-    T --> DT2[(Data Table: Alarms)]
-    T --> DC[Discord API: reminder message]
-    G --> GH[GitHub API: create issue]
-    I --> DT3[(Data Table: Briefs)]
-    T -. time unclear .-> Q
-    L & T & G & I --> LOG[(Data Table: Memo Log)]
-    LOG --> R[Respond to webhook]
-    ERR[Error workflow] --> EL[(Data Table: Error Log)]
+flowchart LR
+    A["Webhook receives memo"] --> B["Validate memo"]
+    B --> C["AI Router"]
+    C --> D{"Confident?"}
+    D -->|No| Q["Ask Me on Discord"]
+    Q -->|My answer| C
+    D -->|Yes| S{"Destination"}
+    S --> L["Lists and Notes"]
+    S --> T["Alarms and Events"]
+    S --> G["Project Update"]
+    S --> I["Idea Brief"]
+    L --> DT[("n8n Data Tables")]
+    T --> DT
+    I --> DT
+    T --> DC["Discord API"]
+    G --> GH["GitHub API"]
+    L --> LOG[("Memo Log")]
+    T --> LOG
+    G --> LOG
+    I --> LOG
+    LOG --> R["Respond to webhook"]
+    ERR["Error workflow"] --> EL[("Error Log")]
     ERR --> DC
 ```
 
