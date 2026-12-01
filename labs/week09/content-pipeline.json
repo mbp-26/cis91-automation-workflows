@@ -1,0 +1,481 @@
+{
+  "id": "pJvpK9QXTv4O8xVb",
+  "name": "MP - Content Pipeline",
+  "nodes": [
+    {
+      "id": "c5a9670f-fe3e-4112-9e8a-558251ed6eaa",
+      "name": "Content Brief",
+      "webhookId": "f6e08831-5e90-47c8-a0ed-07bb2ddb0ec6",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mp-content-brief",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "01baf897-eac6-4bf3-bfc5-04aebe0b834b",
+      "name": "Generate Draft",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a professional content writer. Write a blog post based on the brief below.\n\nStructure your response as a valid JSON object with these exact fields:\n{\n\"headline\": \"An engaging headline\",\n\"introduction\": \"Opening paragraph (2-3 sentences)\",\n\"key_points\": [\"point 1\", \"point 2\", \"point 3\"],\n\"conclusion\": \"Closing paragraph (2-3 sentences)\",\n\"word_count\": approximate word count\n}\n\nBrief:\nTopic: {{ $json.body.topic }}\nTone: {{ $json.body.tone }}\nTarget audience: {{ $json.body.target_audience }}\nTarget length: {{ $json.body.word_count }} words"
+      }
+    },
+    {
+      "id": "d752efc8-7a51-43eb-8cc0-9b6f38be8a5c",
+      "name": "OpenRouter Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        220,
+        420
+      ],
+      "parameters": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "ihBbPEQQ2ykUgmyB",
+          "name": "MP - OpenRouter"
+        }
+      }
+    },
+    {
+      "id": "167684f0-3e2f-47dd-bda5-1a5c0ca276d3",
+      "name": "Validate Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const brief = $('Content Brief').item.json.body;\nlet draft;\n\ntry {\n  // The LLM Chain puts its reply in `text`. Models often wrap JSON in Markdown code fences, so strip them first.\n  const raw = ($json.text ?? '').replace(/^`{3}(?:json)?\\s*|\\s*`{3}$/g, '');\n  draft = JSON.parse(raw);\n} catch (e) {\n  draft = { headline: 'Parse Error', key_points: [], introduction: '', conclusion: '', word_count: 0 };\n}\n\nconst issues = [];\nif (!draft.headline || draft.headline.length < 10) issues.push('Headline too short or missing');\nif (!draft.key_points || draft.key_points.length < 2) issues.push('Fewer than 2 key points');\nif (!draft.introduction) issues.push('Missing introduction');\nif (!draft.conclusion) issues.push('Missing conclusion');\n\nreturn {\n  json: {\n    brief: brief,\n    draft: draft,\n    quality_check: {\n      passed: issues.length === 0,\n      issues: issues,\n      checked_at: new Date().toISOString()\n    }\n  }\n};"
+      }
+    },
+    {
+      "id": "a203866f-f23f-4187-b158-87bbb24796bb",
+      "name": "Review Package",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7a30fdbc-b01c-4c4c-b48d-693fa3ab5855",
+              "name": "review_id",
+              "value": "={{ \"REV-\" + $now.format('yyyyMMdd-HHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "cd284421-1c4b-47f4-9001-e800d16ff7ca",
+              "name": "headline",
+              "value": "={{ $json.draft.headline }}",
+              "type": "string"
+            },
+            {
+              "id": "3e0b5d9d-acf6-4dd1-bf68-8c7330b28bdd",
+              "name": "full_draft",
+              "value": "={{ JSON.stringify($json.draft, null, 2) }}",
+              "type": "string"
+            },
+            {
+              "id": "2f17b4e4-4d53-4896-9903-b910fc56f9ba",
+              "name": "quality_passed",
+              "value": "={{ $json.quality_check.passed }}",
+              "type": "boolean"
+            },
+            {
+              "id": "e98db042-c49f-47c5-8369-ca7ce9050c11",
+              "name": "quality_issues",
+              "value": "={{ $json.quality_check.issues.join(', ') || 'None' }}",
+              "type": "string"
+            },
+            {
+              "id": "3f735b04-47b1-43f0-ba65-afdcbf9f482a",
+              "name": "topic",
+              "value": "={{ $json.brief.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "42e2a971-ee21-4cf6-86b0-172a669a27e0",
+              "name": "target_audience",
+              "value": "={{ $json.brief.target_audience }}",
+              "type": "string"
+            },
+            {
+              "id": "c65860ee-409a-494c-a780-9b201a6f048e",
+              "name": "resume_url",
+              "value": "={{ $execution.resumeUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c840c8bc-9108-47c8-82da-6c47629f67ee",
+      "name": "Acknowledge Brief",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ review_id: $json.review_id, headline: $json.headline, quality_issues: $json.quality_issues, resume_url: $json.resume_url, message: \"Content generated and queued for review.\" }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "4b881875-c057-4a6e-8bec-4928b2dea248",
+      "name": "Await Review",
+      "webhookId": "efc36817-5a70-448d-85f6-73408b638208",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        200
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      }
+    },
+    {
+      "id": "784622fd-c714-4e0d-8d47-7d79674a96dc",
+      "name": "Check Decision",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d8acc243-090d-4f8d-a89c-bf73da0e9b9b",
+              "leftValue": "={{ $json.body.decision }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b6d2afb2-65f0-4116-a3eb-9e1c12693080",
+      "name": "Approved",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1620,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c905b85e-2bca-4bf4-905c-06f16f25510c",
+              "name": "review_id",
+              "value": "={{ $('Review Package').item.json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d94902f1-880a-41e1-b7cd-2b8953101fc9",
+              "name": "headline",
+              "value": "={{ $('Review Package').item.json.headline }}",
+              "type": "string"
+            },
+            {
+              "id": "22d77562-a2a7-498d-bd04-5cb74d5fb203",
+              "name": "status",
+              "value": "published",
+              "type": "string"
+            },
+            {
+              "id": "7be3fc42-3d1f-497c-9187-77acc29c7f7a",
+              "name": "published_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "d668e477-3e2d-465b-b9af-57e160cc6b9e",
+              "name": "approved_by",
+              "value": "={{ $json.body.reviewer }}",
+              "type": "string"
+            },
+            {
+              "id": "619faf24-5b34-42f5-9a03-497d3f3dad44",
+              "name": "feedback",
+              "value": "={{ $json.body.feedback }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7ed7bdb2-b950-4fe4-bac0-8b3308843042",
+      "name": "Log Published",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        100
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "UwJKLIRrbyUjzwP9",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "433db51b-a1bc-44cc-9df2-ffca8fe94691",
+      "name": "Rejected",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1620,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f8c834cd-9031-459a-af8a-aaf84babd834",
+              "name": "review_id",
+              "value": "={{ $('Review Package').item.json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "cedca4cb-21d1-4c6d-9266-3de84aa90ac6",
+              "name": "headline",
+              "value": "={{ $('Review Package').item.json.headline }}",
+              "type": "string"
+            },
+            {
+              "id": "1ad8016b-8c88-44de-9a1f-caf59cc79b33",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "71082377-99f3-407a-94dd-1ce72c41061f",
+              "name": "rejected_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "b3099664-85c3-4402-bed8-239342b5fa07",
+              "name": "rejected_by",
+              "value": "={{ $json.body.reviewer }}",
+              "type": "string"
+            },
+            {
+              "id": "d02741bb-c034-4e01-bea5-2545166d0513",
+              "name": "feedback",
+              "value": "={{ $json.body.feedback }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "06e246d0-7b8b-4d03-a1d4-c20e62a23c6f",
+      "name": "Log Rejected",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        320
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "WwUsxdljnTqsysNV",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Content Brief": {
+      "main": [
+        [
+          {
+            "node": "Generate Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Draft",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Draft": {
+      "main": [
+        [
+          {
+            "node": "Validate Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Draft": {
+      "main": [
+        [
+          {
+            "node": "Review Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Package": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge Brief": {
+      "main": [
+        [
+          {
+            "node": "Await Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Await Review": {
+      "main": [
+        [
+          {
+            "node": "Check Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Decision": {
+      "main": [
+        [
+          {
+            "node": "Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved": {
+      "main": [
+        [
+          {
+            "node": "Log Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected": {
+      "main": [
+        [
+          {
+            "node": "Log Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}
