@@ -1,0 +1,177 @@
+{
+  "id": "sCiNSDsOrmQgCAL3",
+  "name": "MP - [Error] Research Monitor",
+  "nodes": [
+    {
+      "id": "8e65c20a-852e-4505-9c14-8fed54969cfd",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "709596d9-15be-428f-b31a-c12da0319b5e",
+      "name": "Format Error Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1e6c54c2-26de-4186-ba19-b57c5edeb02d",
+              "name": "workflow",
+              "value": "={{ $json.workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f28dc2eb-cdb0-4bbb-991e-6a4e0ec7f708",
+              "name": "event",
+              "value": "workflow_error",
+              "type": "string"
+            },
+            {
+              "id": "3b26c538-97da-4653-9a04-969b453038b2",
+              "name": "details",
+              "value": "={{ $json.execution.error.message }} (failed node: {{ $json.execution.lastNodeExecuted }}, execution {{ $json.execution.id }})",
+              "type": "string"
+            },
+            {
+              "id": "14c341ec-2ba6-4b0a-b0b1-8585ed9cfb00",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a148d7a3-a66c-4239-91a1-2b330037e594",
+      "name": "Log via Audit Logger",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "F4CaNgTzNSJnJskH",
+          "mode": "list",
+          "cachedResultName": "MP - [Sub] Audit Logger",
+          "cachedResultUrl": "/workflow/F4CaNgTzNSJnJskH"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "={{ $json.workflow }}",
+            "event": "={{ $json.event }}",
+            "details": "={{ $json.details }}",
+            "status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a9f6d09f-4ff0-433e-aacc-d53799ee642e",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ],
+      "parameters": {
+        "content": "## Error monitor\nSet as the error workflow of MP - [Main] Research Controller. It logs the failure to MP Logs through the Audit Logger.\n\nThe email/notification step is left out on purpose: I keep my real email off the class server.",
+        "height": 170,
+        "width": 560
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Details": {
+      "main": [
+        [
+          {
+            "node": "Log via Audit Logger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

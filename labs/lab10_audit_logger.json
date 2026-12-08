@@ -1,0 +1,180 @@
+{
+  "id": "F4CaNgTzNSJnJskH",
+  "name": "MP - [Sub] Audit Logger",
+  "nodes": [
+    {
+      "id": "2c343179-2ac1-49af-8db0-c7299a81010e",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "workflow",
+              "type": "string"
+            },
+            {
+              "name": "event",
+              "type": "string"
+            },
+            {
+              "name": "details",
+              "type": "string"
+            },
+            {
+              "name": "status",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d2d13232-ec38-4b90-b05d-494361a7474b",
+      "name": "Prepare Log Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "167c6da7-4a24-43c2-b34f-74f07ffe8f1d",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "c606d3c5-036e-4365-a7f7-cc06d866a03d",
+              "name": "workflow",
+              "value": "={{ $json.workflow }}",
+              "type": "string"
+            },
+            {
+              "id": "47ab3395-7353-42cb-909e-14e666a8b630",
+              "name": "event",
+              "value": "={{ $json.event }}",
+              "type": "string"
+            },
+            {
+              "id": "2674f882-8946-49e3-8e13-1d775974ab7d",
+              "name": "details",
+              "value": "={{ $json.details }}",
+              "type": "string"
+            },
+            {
+              "id": "14ce3bf8-a6d2-460a-baef-91b3b4a97e55",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "da7592f7-e203-4b3a-a00b-b84c4643c922",
+      "name": "Insert Log Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "toAXGZvUwqhgKqtT",
+          "mode": "list",
+          "cachedResultName": "MP Logs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6b3d0a45-89cc-4c36-ae45-b1f03d8ff33b",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d431f4c6-3282-4594-abac-41a98188e2d4",
+              "name": "logged",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "6c905cce-73f3-4d0a-abf0-b9985c767ff7",
+              "name": "timestamp",
+              "value": "={{ $json.timestamp.toISOString() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Log Entry": {
+      "main": [
+        [
+          {
+            "node": "Insert Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Log Row": {
+      "main": [
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}

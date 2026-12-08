@@ -1,0 +1,113 @@
+{
+  "id": "G7VNyptGRsdzwNk2",
+  "name": "MP - [Sub] Article Analyzer",
+  "nodes": [
+    {
+      "id": "3a536fbc-d4a7-4ea5-aa38-fadaaaa7dd5b",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "ed1cadbe-b049-48e7-b69f-c0613e673ecf",
+      "name": "Analyze Article",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a research analyst. Analyze this article and return a JSON object with:\n- \"summary\": 2-3 sentence summary\n- \"relevance_score\": 1-10 score for how relevant this is to technology and business trends\n- \"category\": one of [\"AI\", \"Business\", \"Technology\", \"Other\"]\n- \"key_takeaway\": one sentence a busy professional should know\n\nArticle Title: {{ $json.title }}\nArticle Description: {{ $json.description }}\nArticle Source: {{ $json.source }}\n\nReturn ONLY valid JSON, no other text."
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "3dfefc7c-d8b1-44b6-a8a4-5f5fc920844a",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        260,
+        220
+      ],
+      "parameters": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "ihBbPEQQ2ykUgmyB",
+          "name": "MP - OpenRouter"
+        }
+      }
+    },
+    {
+      "id": "f9b662fd-2ede-4bd0-a49a-bcaa4fae4ab3",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The article as it arrived; the LLM Chain's output only has `text`\nconst original = $('When Executed by Another Workflow').item.json;\n// Models often wrap JSON in Markdown code fences - strip them before parsing\nconst aiResponse = ($json.text ?? '').replace(/^`{3}(?:json)?\\s*|\\s*`{3}$/g, '');\n\ntry {\n  const analysis = JSON.parse(aiResponse);\n  return {\n    json: {\n      title: original.title,\n      source: original.source,\n      url: original.url,\n      summary: analysis.summary,\n      relevance_score: Number(analysis.relevance_score),\n      category: analysis.category,\n      key_takeaway: analysis.key_takeaway,\n      analyzed_at: new Date().toISOString()\n    }\n  };\n} catch (e) {\n  return {\n    json: {\n      title: original.title,\n      source: original.source,\n      url: original.url,\n      summary: \"Analysis failed - could not parse AI response\",\n      relevance_score: 0,\n      category: \"Other\",\n      key_takeaway: \"N/A\",\n      analyzed_at: new Date().toISOString()\n    }\n  };\n}"
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Analyze Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Article",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Article": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {},
+  "tags": []
+}
